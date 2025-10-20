@@ -1,0 +1,82 @@
+name: Build Caddy with OVH DNS Provider
+
+on:
+  schedule:
+    # Esegui ogni lunedì alle 2:00 UTC
+    - cron: '0 2 * * 1'
+  workflow_dispatch: # Permetti esecuzione manuale
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Get latest Caddy version
+        id: caddy_version
+        run: |
+          CADDY_VERSION=$(curl -s https://api.github.com/repos/caddyserver/caddy/releases/latest | jq -r .tag_name)
+          echo "version=${CADDY_VERSION}" >> $GITHUB_OUTPUT
+          echo "Latest Caddy version: ${CADDY_VERSION}"
+
+      - name: Get latest OVH provider version
+        id: ovh_version
+        run: |
+          OVH_VERSION=$(curl -s https://api.github.com/repos/caddy-dns/ovh/releases/latest | jq -r .tag_name)
+          echo "version=${OVH_VERSION}" >> $GITHUB_OUTPUT
+          echo "Latest OVH provider version: ${OVH_VERSION}"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=raw,value=${{ steps.caddy_version.outputs.version }}
+            type=raw,value=${{ steps.caddy_version.outputs.version }}-ovh-${{ steps.ovh_version.outputs.version }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CADDY_VERSION=${{ steps.caddy_version.outputs.version }}
+            OVH_VERSION=${{ steps.ovh_version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Create release summary
+        run: |
+          echo "## 🚀 Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Caddy Version:** ${{ steps.caddy_version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **OVH Provider Version:** ${{ steps.ovh_version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Platforms:** linux/amd64, linux/arm64, linux/arm/v7" >> $GITHUB_STEP_SUMMARY
+          echo "- **Registry:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> $GITHUB_STEP_SUMMARY
