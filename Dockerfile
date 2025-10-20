@@ -1,4 +1,4 @@
-ARG CADDY_VERSION=v2.7.6
+ARG CADDY_VERSION=2.7.6
 ARG OVH_VERSION=v0.3.0
 
 FROM caddy:${CADDY_VERSION}-builder AS builder
@@ -21,7 +21,7 @@ COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
 LABEL org.opencontainers.image.title="Caddy with OVH DNS Provider"
 LABEL org.opencontainers.image.description="Caddy server with OVH DNS challenge support and debugging tools"
-LABEL org.opencontainers.image.source="https://github.com/${{ github.repository }}"
+LABEL org.opencontainers.image.source="https://github.com/felipeleon73/caddy-ovh"
 
 # Imposta bash come shell predefinita
 SHELL ["/bin/bash", "-c"]

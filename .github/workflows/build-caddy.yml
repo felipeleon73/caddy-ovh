@@ -24,7 +24,7 @@ jobs:
       - name: Get latest Caddy version
         id: caddy_version
         run: |
-          CADDY_VERSION=$(curl -s https://api.github.com/repos/caddyserver/caddy/releases/latest | jq -r .tag_name)
+          CADDY_VERSION=$(curl -s https://api.github.com/repos/caddyserver/caddy/releases/latest | jq -r .tag_name | sed 's/^v//')
           echo "version=${CADDY_VERSION}" >> $GITHUB_OUTPUT
           echo "Latest Caddy version: ${CADDY_VERSION}"
 
